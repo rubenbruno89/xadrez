@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Xadrez para dois jogadores</title>
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #e8ebe6; --panel: #fff; --text: #1d2a22; --muted: #5c6b60; --line: #cfd6cd;
+  --light: #ebecd0; --dark: #5d8a66; --mark: #f2c94c; --danger: #d9534f;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #141b17; --panel: #1f2a23; --text: #e9eee8; --muted: #9fb0a3; --line: #33423a; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 16px/1.5 "Source Sans 3", system-ui, sans-serif; }
+h1 { font: 600 2rem/1.2 "Zilla Slab", Georgia, serif; margin: 0 0 16px; }
+main { max-width: 960px; margin: auto; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
+.board { container-type: inline-size; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); aspect-ratio: 1; width: 100%; max-width: 640px; border: 6px solid #2f4636; border-radius: 8px; overflow: hidden; }
+.square { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; font: 9cqw/1 "Segoe UI Symbol", "DejaVu Sans", serif; cursor: pointer; }
+.light { background: var(--light); color: #3f6048; }
+.dark { background: var(--dark); color: #fff; }
+.square.last { box-shadow: inset 0 0 0 100px #f2c94c66; }
+.square.selected { background: var(--mark); }
+.square.check { background: var(--danger); }
+.square.move::after, .square.capture::after { content: ""; position: absolute; border-radius: 50%; }
+.square.move::after { width: 28%; height: 28%; background: #0005; }
+.square.capture::after { inset: 4%; border: .7cqw solid #0006; }
+.w { color: #fff; text-shadow: 0 0 2px #000, 0 2px 3px #0008; }
+.b { color: #161616; text-shadow: 0 0 2px #fff8; }
+.coord { position: absolute; font: 600 1.9cqw/1 "Source Sans 3", sans-serif; }
+.rank { top: 3px; left: 3px; }
+.file { bottom: 3px; right: 3px; }
+aside { display: grid; gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+#status { font-weight: 600; font-size: 1.15rem; }
+.controls { display: grid; gap: 8px; }
+.action { padding: 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: 600 1rem "Source Sans 3", sans-serif; cursor: pointer; }
+.action:hover { border-color: var(--dark); }
+.action:disabled { opacity: .45; cursor: default; }
+button:focus-visible { outline: 3px solid #2f80ed; outline-offset: -3px; }
+h2 { font-size: 1rem; margin: 0 0 8px; }
+#moves { max-height: 220px; overflow-y: auto; margin: 0; padding-left: 2.2em; font-variant-numeric: tabular-nums; }
+#moves span { display: inline-block; min-width: 5em; }
+#empty { color: var(--muted); margin: 0; }
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); text-align: center; }
+dialog::backdrop { background: #0009; }
+dialog button { margin: 4px; min-width: 80px; }
+@media (max-width: 720px) {
+  body { padding: 10px; }
+  .layout { grid-template-columns: 1fr; }
+  .board { margin: auto; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Xadrez para dois jogadores</h1>
+  <div class="layout">
+    <div class="board" id="board" role="group" aria-label="Tabuleiro"></div>
+    <aside>
+      <div class="card" id="status" aria-live="polite"></div>
+      <div class="controls">
+        <button class="action" id="undo">Desfazer</button>
+        <button class="action" id="flip">Girar tabuleiro</button>
+        <button class="action" id="reset">Reiniciar</button>
+        <button class="action" id="export">Exportar jogo</button>
+        <button class="action" id="import">Importar jogo</button>
+        <input type="file" id="file" accept=".pgn,.txt" hidden>
+      </div>
+      <div class="card">
+        <h2>Histórico de jogadas</h2>
+        <p id="empty">Nenhuma jogada realizada.</p>
+        <ol id="moves"></ol>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<dialog id="promotion">
+  <form method="dialog">
+    <p>Promover o peão para:</p>
+    <button class="action" value="q">Dama</button>
+    <button class="action" value="r">Torre</button>
+    <button class="action" value="b">Bispo</button>
+    <button class="action" value="n">Cavalo</button>
+  </form>
+</dialog>
+
+<script>
+const game = new Chess();
+const $ = id => document.getElementById(id);
+const PIECES = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const NAMES = { k: "rei", q: "dama", r: "torre", b: "bispo", n: "cavalo", p: "peão" };
+
+let selected = null;
+let possibleMoves = [];
+let flipped = false;
+
+function clearSelection() {
+  selected = null;
+  possibleMoves = [];
+}
+
+function render() {
+  const focused = document.activeElement.dataset.square;
+  const files = [..."abcdefgh"];
+  const ranks = [8, 7, 6, 5, 4, 3, 2, 1];
+  if (flipped) { files.reverse(); ranks.reverse(); }
+  const last = game.history({ verbose: true }).pop();
+
+  $("board").replaceChildren(...ranks.flatMap((rank, y) => files.map((file, x) => {
+    const name = file + rank;
+    const piece = game.get(name);
+    const move = possibleMoves.find(m => m.to === name);
+    const el = document.createElement("button");
+    el.className = "square " + ((file.charCodeAt(0) - 97 + rank) % 2 ? "dark" : "light");
+    el.dataset.square = name;
+    el.setAttribute("aria-label", name + (piece ? `, ${NAMES[piece.type]} ${piece.color === "w" ? "branco(a)" : "preto(a)"}` : ""));
+
+    if (last && (last.from === name || last.to === name)) el.classList.add("last");
+    if (selected === name) el.classList.add("selected");
+    if (move) el.classList.add(move.captured ? "capture" : "move");
+    if (piece && piece.type === "k" && piece.color === game.turn() && game.in_check()) el.classList.add("check");
+
+    if (piece) el.insertAdjacentHTML("beforeend", `<span class="${piece.color}">${PIECES[piece.type]}\uFE0E</span>`);
+    if (x === 0) el.insertAdjacentHTML("beforeend", `<span class="coord rank">${rank}</span>`);
+    if (y === 7) el.insertAdjacentHTML("beforeend", `<span class="coord file">${file}</span>`);
+
+    el.onclick = () => select(name);
+    return el;
+  })));
+
+  if (focused) $("board").querySelector(`[data-square="${focused}"]`).focus();
+  updateStatus();
+  updateHistory();
+}
+
+async function select(square) {
+  if (game.game_over()) return;
+  const move = possibleMoves.find(m => m.to === square);
+
+  if (move) {
+    const from = selected;
+    const promotion = move.promotion ? await askPromotion() : "q";
+    if (!promotion) return;
+    game.move({ from, to: square, promotion });
+    clearSelection();
+  } else if (game.get(square)?.color === game.turn()) {
+    selected = square;
+    possibleMoves = game.moves({ square, verbose: true });
+  } else {
+    clearSelection();
+  }
+  render();
+}
+
+// Resolve com a peça escolhida, ou "" se a janela for fechada (Esc)
+function askPromotion() {
+  const dialog = $("promotion");
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise(resolve =>
+    dialog.addEventListener("close", () => resolve(dialog.returnValue), { once: true }));
+}
+
+function updateStatus() {
+  const turn = game.turn() === "w" ? "Vez das brancas" : "Vez das pretas";
+  let message = turn;
+  if (game.in_checkmate()) message = `Xeque-mate! ${game.turn() === "w" ? "Pretas" : "Brancas"} venceram.`;
+  else if (game.in_draw()) message = "Empate!";
+  else if (game.in_check()) message = `${turn}: xeque!`;
+  $("status").textContent = message;
+}
+
+function updateHistory() {
+  const history = game.history();
+  const rows = [];
+  for (let i = 0; i < history.length; i += 2) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${history[i]}</span><span>${history[i + 1] || ""}</span>`;
+    rows.push(li);
+  }
+  $("moves").replaceChildren(...rows);
+  $("moves").scrollTop = $("moves").scrollHeight;
+  $("empty").hidden = history.length > 0;
+  $("undo").disabled = history.length === 0;
+  $("export").disabled = history.length === 0;
+}
+
+$("undo").onclick = () => { game.undo(); clearSelection(); render(); };
+$("flip").onclick = () => { flipped = !flipped; render(); };
+$("reset").onclick = () => { game.reset(); flipped = false; clearSelection(); render(); };
+
+$("export").onclick = () => {
+  const url = URL.createObjectURL(new Blob([game.pgn()], { type: "application/x-chess-pgn" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `xadrez-${new Date().toISOString().slice(0, 10)}.pgn`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+$("import").onclick = () => $("file").click();
+
+$("file").onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = ""; // permite importar o mesmo arquivo de novo
+  if (!file) return;
+  const pgn = (await file.text()).replace(/^\uFEFF/, "").trim();
+  const test = new Chess(); // valida antes de substituir a partida atual
+  if (!test.load_pgn(pgn, { sloppy: true }) || test.history().length === 0) {
+    alert("Não foi possível importar: o arquivo não contém uma partida PGN válida.");
+    return;
+  }
+  if (game.history().length && !confirm("Substituir a partida atual pela importada?")) return;
+  game.load_pgn(pgn, { sloppy: true });
+  clearSelection();
+  render();
+};
+
+render();
+</script>
+</body>
+</html>
