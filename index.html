@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Xadrez Online</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+:root{--bg:#10131a;--card:#1a1f2b;--bd:#2c3345;--tx:#eef1f7;--mu:#97a0b4;--ac:#7c5cff;--l:#ead9b8;--d:#a9794f;box-sizing:border-box}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(800px 400px at 10% -10%,#7c5cff33,transparent),var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 12px 24px}
+h1{font-size:20px;margin:14px 0 4px;background:linear-gradient(90deg,#9d85ff,#ff7ab8);-webkit-background-clip:text;background-clip:text;color:transparent}
+main{max-width:980px;margin:0 auto}#game{display:grid;grid-template-columns:minmax(0,500px) minmax(0,1fr);gap:16px}
+@media(max-width:820px){#game{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px;margin-bottom:12px}
+#lobby{max-width:460px;margin:20px auto}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 4px;font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555;margin-right:6px}.dot.on{background:#3ddc84}
+#st{margin:2px 2px 8px;min-height:22px;color:var(--mu)}
+#board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;max-width:500px;aspect-ratio:1/1;container-type:inline-size;border-radius:12px;overflow:hidden;box-shadow:0 16px 40px -16px #000;touch-action:manipulation;user-select:none}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;overflow:hidden;font-size:min(9vw,48px);font-size:10.5cqw;line-height:1;cursor:pointer;background:var(--l)}
+.sq span{display:block;line-height:1;transform:translateY(-4%)}
+.sq.d{background:var(--d)}.sq.last{background:#e8d44d99}.sq.sel{background:#7c5cffaa!important}.sq.chk{background:#ff4d4dbb!important}
+.sq.hint::after{content:"";width:28%;height:28%;border-radius:50%;background:#1b1f2a55;position:absolute}
+.sq.hint.cap::after{width:86%;height:86%;background:none;border:4px solid #1b1f2a55}
+label{display:block;font-size:12px;color:var(--mu);margin:8px 0 3px}
+input,select{width:100%;padding:9px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit}
+input:focus,select:focus{outline:2px solid var(--ac);outline-offset:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row>*{flex:1}.row>button{flex:0 0 auto}
+button{padding:9px 14px;border:0;border-radius:999px;background:linear-gradient(135deg,var(--ac),#d05cff);color:#fff;font-weight:600;cursor:pointer}
+button.alt{background:var(--bg);border:1px solid var(--bd);color:var(--tx)}button:disabled{opacity:.5}
+h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac);margin:0 0 8px}
+#chat{height:170px;overflow:auto;background:var(--bg);border-radius:10px;padding:8px;border:1px solid var(--bd)}
+.m{margin:3px 0;overflow-wrap:anywhere}.m b{color:#b9a8ff}.m.o b{color:#ff9ac8}
+#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;padding:9px 16px;border-radius:999px;opacity:0;transition:.3s;pointer-events:none;max-width:92vw;z-index:9}
+#toast.on{opacity:1}.mu{color:var(--mu);font-size:12px}[hidden]{display:none!important}
+
+:root{--bg:#0f1117;--card:#181c27;--bd:#283044}
+body{background:radial-gradient(900px 500px at 85% -10%,#7c5cff2e,transparent),radial-gradient(700px 400px at -5% 10%,#ff7ab81f,transparent),var(--bg)}
+.card{border-radius:20px;box-shadow:0 12px 32px -16px #000}
+#board{--l:#eeeed2;--d:#769656;border-radius:14px;box-shadow:0 24px 60px -24px #000,0 0 0 6px #ffffff0d}
+#board[data-bt=madeira]{--l:#f0d9b5;--d:#b58863}#board[data-bt=azul]{--l:#dee3e6;--d:#8ca2ad}#board[data-bt=roxo]{--l:#e9e1f7;--d:#8b72c6}
+.sq.last{background:#f7f769}.sq.d.last{background:#bbcb2b}
+.sq .cf,.sq .cr{position:absolute;font:700 10px/1 system-ui;font-style:normal;opacity:.8;pointer-events:none;color:var(--d)}
+.sq.d .cf,.sq.d .cr{color:var(--l)}.cf{right:3px;bottom:2px}.cr{left:3px;top:2px}
+.sq span{transition:transform .12s}.sq:hover span{transform:translateY(-4%) scale(1.08)}
+.bar{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 14px;margin:8px 0;transition:.2s}
+.bar.turn{border-color:var(--ac);box-shadow:0 0 0 3px #7c5cff33}
+#st{color:var(--tx);font-weight:600}#st.over{color:#ffd166;font-weight:800;font-size:17px}
+#mv{max-height:150px;overflow:auto;display:grid;grid-template-columns:34px 1fr 1fr;gap:3px 8px;font-size:14px;font-variant-numeric:tabular-nums}
+#mv .n{color:var(--mu)}#mv .cur{background:var(--ac);color:#fff;border-radius:6px;padding:0 6px;width:max-content}
+button{transition:transform .15s,filter .15s}button:hover{transform:translateY(-1px);filter:brightness(1.1)}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--tx)}.chk input{width:auto}
+.invite .mk{display:none}
+</style>
+</head>
+<body>
+<main>
+<div id="lobby" class="card">
+ <h1>♞ Xadrez Online</h1>
+ <p class="mu">Jogue em tempo real com um amigo: crie uma partida e envie o link.</p>
+ <label>Seu nome</label><input id="nm" maxlength="20" placeholder="Seu nome">
+ <div id="inv" class="card" hidden style="border-color:var(--ac)">🎉 Você foi convidado para uma partida! Digite seu nome abaixo e clique em <b>Entrar</b>.</div>
+ <div class="mk"><label>Jogar de</label><select id="col"><option value="w">Brancas</option><option value="b">Pretas</option><option value="r">Sorteio</option></select>
+ <div class="row"><button id="create">Criar partida</button></div></div>
+ <label>Entrar com código ou link</label><div class="row" style="margin-top:0"><input id="code" placeholder="código da sala"><button class="alt" id="join">Entrar</button></div>
+ <label>Importar jogo salvo (.json)</label><input type="file" id="imp0" accept=".json,application/json">
+</div>
+<div id="game" hidden>
+<section>
+ <h1>♞ Xadrez Online</h1>
+ <div class="bar"><span id="top"></span></div>
+ <div id="board"></div>
+ <div class="bar"><span id="bot"></span></div>
+ <div id="st"></div>
+ <div class="row"><button class="alt" id="undo">Desfazer</button><button class="alt" id="new">Nova partida</button></div>
+</section>
+<section>
+ <div class="card"><h2>Seu nome</h2><input id="nm2" maxlength="20" placeholder="Seu nome (aparece para o adversário)"></div>
+ <div class="card"><h2>Aparência</h2><select id="bt"><option value="verde">Tabuleiro verde</option><option value="madeira">Madeira</option><option value="azul">Azul</option><option value="roxo">Roxo</option></select><label class="chk"><input type="checkbox" id="snd" checked> Som das jogadas</label></div>
+ <div class="card"><h2>Convidar amigo</h2>
+  <label>Link normal</label><div class="row" style="margin-top:0"><input id="link" readonly><button id="cl">Copiar</button></div>
+  <label>Link encurtado (is.gd)</label><div class="row" style="margin-top:0"><input id="short" readonly placeholder="Clique em Encurtar"><button class="alt" id="sh">Encurtar</button><button id="cs">Copiar</button></div>
+  <div class="row"><button id="wa">Enviar pelo WhatsApp</button></div>
+ </div>
+ <div class="card"><h2>Chat</h2><div id="chat"></div>
+  <div class="row"><input id="msg" maxlength="200" placeholder="Digite uma mensagem"><button id="send">Enviar</button></div>
+ </div>
+ <div class="card"><h2>Jogadas</h2><div id="mv"></div></div>
+ <div class="card"><h2>Exportar / Importar</h2>
+  <div class="row" style="margin-top:0"><button class="alt" id="ex">Exportar (.json)</button><button class="alt" id="pgn">Copiar PGN</button></div>
+  <label>Importar arquivo (abre em nova sala)</label><input type="file" id="imp" accept=".json,application/json">
+ </div>
+</section>
+</div>
+</main>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),G=new Chess(),F='abcdefgh',PC={p:'♟\uFE0E',n:'♞\uFE0E',b:'♝\uFE0E',r:'♜\uFE0E',q:'♛\uFE0E',k:'♚\uFE0E'};
+let room=null,tk=null,me=null,S=null,sel=null,legal=[],es=null,prevTurn=null;
+$('#nm').value=localStorage.getItem('xa_name')||'';
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
+const api=async(p,b)=>{try{const r=await fetch('/api/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});return await r.json()}catch(_){return{e:'Sem conexão com o servidor'}}};
+const myName=()=>{const n=$('#nm').value.trim();localStorage.setItem('xa_name',n);return n};
+const roomLink=()=>location.origin+'/?sala='+room;
+async function enter(id,created){
+ let sv;try{sv=JSON.parse(localStorage.getItem('xa_'+id))}catch(_){}
+ const st=await fetch('/api/state/'+id).then(r=>r.ok?r.json():null).catch(()=>null);
+ if(!st){localStorage.removeItem('xa_'+id);return toast('Sala não encontrada ou expirada')}
+ if(sv&&sv.t){tk=sv.t;me=sv.c}else if(created){tk=created.token;me=created.color;localStorage.setItem('xa_'+id,JSON.stringify({t:tk,c:me}))}
+ else{const j=await api('join',{room:id,name:myName()});if(j.e)return toast(j.e);me=j.color;tk=j.token;if(tk)localStorage.setItem('xa_'+id,JSON.stringify({t:tk,c:me}));else toast('Sala cheia: você está assistindo')}
+ room=id;history.replaceState(null,'','?sala='+id);$('#lobby').hidden=true;$('#game').hidden=false;$('#link').value=roomLink();$('#short').value='';connect()}
+function connect(){if(es)es.close();es=new EventSource('/api/events/'+room);es.onmessage=e=>{S=JSON.parse(e.data);load()};es.onerror=()=>{$('#st').textContent='Reconectando...'}}
+function load(){G.reset();for(const s of S.m)G.move(s);sel=null;legal=[];render();
+ if(prevTurn!==null&&G.turn()===me&&S.m.length>prevTurn&&document.hidden)document.title='♞ Sua vez!';if(prevTurn!==null&&S.m.length>prevTurn)snd();prevTurn=S.m.length}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)document.title='Xadrez Online'});
+const nm=c=>S.p[c]?(S.n[c]||(c==='w'?'Brancas':'Pretas')):'Aguardando amigo...';
+function render(){const o=me==='b'?'b':'w',x=o==='w'?'b':'w';const nn=$('#nm2');if(document.activeElement!==nn)nn.value=(me&&S.n[me])||'';nn.disabled=!me;
+ $('#top').innerHTML='<span class="dot'+(S.p[x]?' on':'')+'"></span>';$('#top').append(nm(x)+(me===x?' (você)':''));
+ $('#bot').innerHTML='<span class="dot'+(S.p[o]?' on':'')+'"></span>';$('#bot').append(nm(o)+(me===o?' (você)':''));
+ const h=G.history({verbose:true}),lm=h[h.length-1],b=$('#board');b.innerHTML='';
+ const rows=o==='w'?[8,7,6,5,4,3,2,1]:[1,2,3,4,5,6,7,8],cols=o==='w'?[0,1,2,3,4,5,6,7]:[7,6,5,4,3,2,1,0];
+ let ks=null;if(G.in_check())for(let r=1;r<=8;r++)for(let c=0;c<8;c++){const p=G.get(F[c]+r);if(p&&p.type==='k'&&p.color===G.turn())ks=F[c]+r}
+ for(const r of rows)for(const c of cols){const sq=F[c]+r,p=G.get(sq),e=document.createElement('div');
+  e.className='sq'+((c+r)%2===1?' d':'')+(lm&&(lm.from===sq||lm.to===sq)?' last':'')+(sq===sel?' sel':'')+(sq===ks?' chk':'')+(legal.includes(sq)?' hint'+(p?' cap':''):'');
+  if(p){const s=document.createElement('span');s.textContent=PC[p.type];s.style.color=p.color==='w'?'#fff':'#15171d';s.style.textShadow=p.color==='w'?'0 0 2px #000,0 1px 3px #000':'0 0 1px #fff8';e.appendChild(s)}
+  if(r===rows[7]){const i=document.createElement('i');i.className='cf';i.textContent=F[c];e.appendChild(i)}if(c===cols[0]){const i=document.createElement('i');i.className='cr';i.textContent=r;e.appendChild(i)}e.onclick=()=>tap(sq);b.appendChild(e)}
+ const ch=$('#chat');ch.innerHTML='';for(const [s,t] of S.c){const d=document.createElement('div'),n=document.createElement('b');d.className='m'+(s===me?'':' o');n.textContent=(S.n[s]||'?')+': ';d.append(n,document.createTextNode(t));ch.appendChild(d)}
+ ch.scrollTop=ch.scrollHeight;
+ let s;if(G.in_checkmate())s='Xeque-mate! '+nm(G.turn()==='w'?'b':'w')+' venceu 🏆';else if(G.in_stalemate())s='Empate por afogamento';else if(G.in_draw())s='Empate';
+ else if(!S.p.w||!S.p.b)s='Envie o link para seu amigo entrar';else s=(G.turn()===me?'Sua vez':'Vez de '+nm(G.turn()))+(G.in_check()?' — xeque!':'');
+ const mv=$('#mv');mv.innerHTML='';for(let i=0;i<S.m.length;i+=2){const n=document.createElement('span');n.className='n';n.textContent=(i/2+1)+'.';mv.appendChild(n);for(let j=i;j<i+2;j++){const a=document.createElement('span');if(S.m[j]){a.textContent=S.m[j];if(j===S.m.length-1)a.className='cur'}mv.appendChild(a)}}mv.scrollTop=mv.scrollHeight;
+ $('#top').parentElement.classList.toggle('turn',G.turn()===x&&!G.game_over());$('#bot').parentElement.classList.toggle('turn',G.turn()===o&&!G.game_over());$('#st').className=G.game_over()?'over':'';
+ $('#st').textContent=s}
+async function tap(sq){if(!me||G.game_over()||G.turn()!==me||!S.p.w||!S.p.b)return;const p=G.get(sq);
+ if(sel&&legal.includes(sq)){const m=G.move({from:sel,to:sq,promotion:'q'});if(m){sel=null;legal=[];render();const j=await api('move',{room,token:tk,san:m.san});if(j.e){toast(j.e);load()}}return}
+ if(p&&p.color===me){sel=sq;legal=G.moves({square:sq,verbose:true}).map(m=>m.to)}else{sel=null;legal=[]}render()}
+$('#create').onclick=async()=>{let c=$('#col').value;if(c==='r')c=Math.random()<.5?'w':'b';const j=await api('create',{name:myName(),color:c});if(j.e)return toast(j.e);enter(j.room,j)};
+const idOf=t=>{t=t.trim();const m=t.match(/sala=(\w+)/);return m?m[1]:t.replace(/\W/g,'')};
+$('#join').onclick=()=>{const i=idOf($('#code').value);if(i)enter(i)};
+$('#undo').onclick=async()=>{const j=await api('undo',{room,token:tk});if(j.e)toast(j.e)};
+$('#new').onclick=async()=>{if(!confirm('Criar uma nova partida em outra sala?'))return;const j=await api('create',{name:myName()||S.n[me],color:me||'w'});if(es)es.close();enter(j.room,j)};
+$('#send').onclick=async()=>{const v=$('#msg').value.trim();if(!v||!tk)return;$('#msg').value='';await api('chat',{room,token:tk,text:v})};
+$('#msg').onkeydown=e=>{if(e.key==='Enter')$('#send').click()};
+async function copy(t){if(!t)return toast('Nada para copiar');try{await navigator.clipboard.writeText(t)}catch(_){const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove()}toast('Copiado!')}
+$('#cl').onclick=()=>copy($('#link').value);$('#cs').onclick=()=>copy($('#short').value);
+$('#sh').onclick=async()=>{const b=$('#sh');b.disabled=true;const j=await api('short',{url:roomLink()});b.disabled=false;if(j.shorturl){$('#short').value=j.shorturl;toast('Link encurtado!')}else toast('Não foi possível encurtar: '+(j.e||'sem resposta'))};
+$('#wa').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent('Vamos jogar xadrez! '+($('#short').value||roomLink())),'_blank');
+$('#ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:2,moves:S.m,chat:S.c,names:S.n},null,1)],{type:'application/json'}));a.download='xadrez-jogo.json';a.click()};
+$('#pgn').onclick=()=>copy(G.pgn());
+function imp(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const o=JSON.parse(r.result);if(!Array.isArray(o.moves))throw 0;
+ const j=await api('create',{name:myName()||(o.names&&o.names.w)||'',color:'w',moves:o.moves,chat:o.chat});if(j.e)return toast(j.e);if(es)es.close();enter(j.room,j);toast('Jogo importado em nova sala')}catch(_){toast('Arquivo inválido')}};r.readAsText(f)}
+$('#imp').onchange=$('#imp0').onchange=imp;
+let AC=null;const snd=()=>{if(!$('#snd').checked)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.value=520;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g);g.connect(AC.destination);o.start();o.stop(t+.12)}catch(_){}};
+const setBt=v=>{$('#board').dataset.bt=v;try{localStorage.setItem('xa_bt',v)}catch(_){}};
+$('#bt').value=localStorage.getItem('xa_bt')||'verde';setBt($('#bt').value);$('#bt').onchange=e=>setBt(e.target.value);
+const q=new URLSearchParams(location.search).get('sala');
+if(q){$('#code').value=q;let sv=null;try{sv=localStorage.getItem('xa_'+q)}catch(_){}
+ if(sv)enter(q);else{$('#inv').hidden=false;$('#lobby').classList.add('invite');$('#nm').focus()}}
+$('#nm').onkeydown=e=>{if(e.key==='Enter'&&$('#lobby').classList.contains('invite'))$('#join').click()};
+$('#nm2').onchange=async()=>{const n=$('#nm2').value.trim();if(!n||!tk)return;try{localStorage.setItem('xa_name',n)}catch(_){}$('#nm').value=n;const j=await api('name',{room,token:tk,name:n});if(j.e)toast(j.e);else toast('Nome atualizado')};
+</script>
+</body>
+</html>
