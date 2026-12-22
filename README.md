@@ -1,4 +1,4 @@
-# Xadrez Online — versão para GitHub Pages
+# Xadrez Online
 
 Não precisa de servidor: os jogadores se conectam direto (WebRTC, via PeerJS).
 
