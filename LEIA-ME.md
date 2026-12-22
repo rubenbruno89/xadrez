@@ -5,7 +5,7 @@ Não precisa de servidor: os jogadores se conectam direto (WebRTC, via PeerJS).
 ## Publicar
 1. Crie um repositório no GitHub e envie o arquivo `index.html` (na raiz).
 2. Em **Settings → Pages**, escolha a branch `main` e a pasta `/ (root)`.
-3. Abra `https://SEU-USUARIO.github.io/NOME-DO-REPO/`.
+3. Abra `https://rubenbruno89.github.io/xadrez/`.
 
 ## Como jogar
 - Quem **cria** a partida é o anfitrião: deve deixar a página aberta durante o jogo.
